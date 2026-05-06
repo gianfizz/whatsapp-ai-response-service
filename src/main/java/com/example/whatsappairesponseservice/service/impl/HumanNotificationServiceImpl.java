@@ -1,0 +1,31 @@
+package com.example.whatsappairesponseservice.service.impl;
+
+import com.example.whatsappairesponseservice.config.BeautyBotProperties;
+import com.example.whatsappairesponseservice.model.ConversationSession;
+import com.example.whatsappairesponseservice.service.HumanNotificationService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class HumanNotificationServiceImpl implements HumanNotificationService {
+
+    private final BeautyBotProperties properties;
+
+    @Override
+    public void notifyAdvisor(ConversationSession session) {
+        if (!properties.isAdvisorNotificationEnabled()) {
+            return;
+        }
+
+        // MVP: por ahora solo log. Despues esto puede ser WhatsApp interno, email, Slack, CRM, etc.
+        log.info("Nuevo lead para asesora. phone={}, name={}, treatment={}, preferredTime={}, summary={}",
+                session.getPhoneNumber(),
+                session.getCustomerName(),
+                session.getTreatmentInterest(),
+                session.getPreferredTime(),
+                session.getSummaryForHuman());
+    }
+}

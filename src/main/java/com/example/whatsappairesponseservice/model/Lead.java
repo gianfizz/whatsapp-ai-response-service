@@ -1,0 +1,23 @@
+package com.example.whatsappairesponseservice.model;
+
+import com.example.whatsappairesponseservice.enums.LeadStatus;
+import lombok.Builder;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+
+@Data
+@Builder
+public class Lead {
+
+    private Long id;
+    private String phoneNumber;
+    private String customerName;
+    private String treatmentInterest;
+    private Boolean firstTime;
+    private String preferredTime;
+    private LeadStatus status;
+    private String summary;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}

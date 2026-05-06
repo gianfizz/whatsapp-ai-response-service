@@ -1,0 +1,38 @@
+server:
+  port: ${PORT:8080}
+  servlet:
+    context-path: /whatsapp-ai-response-service/v1
+
+spring:
+  application:
+    name: whatsapp-ai-response-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:h2:mem:beautybot;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${SPRING_DATASOURCE_USERNAME:sa}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+beauty-bot:
+  clinic-name: "Clinica Bella"
+  location: "Configurar direccion de la clinica"
+  opening-hours: "Lunes a viernes de 9 a 18 hs"
+  advisor-notification-enabled: true
+  whatsapp:
+    enabled: false
+    verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+    access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    base-url: "https://graph.facebook.com/v22.0"
+  ai:
+    enabled: false
+    base-url: "https://api.openai.com/v1"
+    api-key: ${OPENAI_API_KEY:}
+    model: "gpt-5.4-mini"
+    timeout-seconds: 12
