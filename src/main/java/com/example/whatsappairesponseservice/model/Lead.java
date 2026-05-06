@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 public class Lead {
 
     private Long id;
+    private Long sessionId;
     private String phoneNumber;
     private String customerName;
     private String treatmentInterest;

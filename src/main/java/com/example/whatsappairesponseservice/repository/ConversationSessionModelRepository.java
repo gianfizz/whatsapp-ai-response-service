@@ -15,8 +15,8 @@ public class ConversationSessionModelRepository {
     private final ConversationSessionDao dao;
     private final ConversationSessionEntityMapper mapper;
 
-    public Optional<ConversationSession> findByPhoneNumber(String phoneNumber) {
-        return dao.findByPhoneNumber(phoneNumber).map(mapper::toModel);
+    public Optional<ConversationSession> findLatestByPhoneNumber(String phoneNumber) {
+        return dao.findTopByPhoneNumberOrderByUpdatedAtDesc(phoneNumber).map(mapper::toModel);
     }
 
     public ConversationSession save(ConversationSession session) {

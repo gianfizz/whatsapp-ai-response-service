@@ -7,6 +7,5 @@ import java.util.Optional;
 
 public interface ConversationSessionDao extends JpaRepository<ConversationSessionEntity, Long> {
 
-    Optional<ConversationSessionEntity> findByPhoneNumber(String phoneNumber);
+    Optional<ConversationSessionEntity> findTopByPhoneNumberOrderByUpdatedAtDesc(String phoneNumber);
 }
-

@@ -16,8 +16,8 @@ public class LeadModelRepository {
     private final LeadDao dao;
     private final LeadEntityMapper mapper;
 
-    public Optional<Lead> findLatestByPhoneNumber(String phoneNumber) {
-        return dao.findTopByPhoneNumberOrderByUpdatedAtDesc(phoneNumber).map(mapper::toModel);
+    public Optional<Lead> findBySessionId(Long sessionId) {
+        return dao.findBySessionId(sessionId).map(mapper::toModel);
     }
 
     public Lead save(Lead lead) {
@@ -28,4 +28,3 @@ public class LeadModelRepository {
         return mapper.toModels(dao.findAll());
     }
 }
-

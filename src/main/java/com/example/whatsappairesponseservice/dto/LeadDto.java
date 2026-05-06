@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 public class LeadDto {
 
     private Long id;
+    private Long sessionId;
     private String phoneNumber;
     private String customerName;
     private String treatmentInterest;
@@ -25,4 +26,3 @@ public class LeadDto {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }
-

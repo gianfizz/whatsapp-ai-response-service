@@ -20,12 +20,14 @@ public class LeadServiceImpl implements LeadService {
     @Override
     public Lead createOrUpdateFromSession(ConversationSession session) {
         LocalDateTime now = LocalDateTime.now();
-        Lead lead = repository.findLatestByPhoneNumber(session.getPhoneNumber())
+        Lead lead = repository.findBySessionId(session.getId())
                 .orElseGet(() -> Lead.builder()
+                        .sessionId(session.getId())
                         .phoneNumber(session.getPhoneNumber())
                         .createdAt(now)
                         .build());
 
+        lead.setSessionId(session.getId());
         lead.setCustomerName(session.getCustomerName());
         lead.setTreatmentInterest(session.getTreatmentInterest());
         lead.setFirstTime(session.getFirstTime());

@@ -8,6 +8,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,7 +18,13 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "conversation_sessions")
+@Table(
+        name = "CONVERSATION_SESSIONS",
+        indexes = {
+                @Index(name = "IDX_CONVERSATION_SESSIONS_PHONE", columnList = "PHONE_NUMBER"),
+                @Index(name = "IDX_CONVERSATION_SESSIONS_STATE_UPDATED_AT", columnList = "STATE,UPDATED_AT")
+        }
+)
 @Data
 @Builder
 @NoArgsConstructor
@@ -26,36 +33,37 @@ public class ConversationSessionEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "ID")
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 32)
+    @Column(name = "PHONE_NUMBER", nullable = false, length = 32)
     private String phoneNumber;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 32)
+    @Column(name = "STATE", nullable = false, length = 32)
     private ConversationState state;
 
-    @Column(length = 120)
+    @Column(name = "CUSTOMER_NAME", length = 120)
     private String customerName;
 
-    @Column(length = 120)
+    @Column(name = "TREATMENT_INTEREST", length = 120)
     private String treatmentInterest;
 
+    @Column(name = "FIRST_TIME")
     private Boolean firstTime;
 
-    @Column(length = 120)
+    @Column(name = "PREFERRED_TIME", length = 120)
     private String preferredTime;
 
-    @Column(nullable = false)
+    @Column(name = "REQUIRES_HUMAN", nullable = false)
     private Boolean requiresHuman;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "SUMMARY_FOR_HUMAN", columnDefinition = "TEXT")
     private String summaryForHuman;
 
-    @Column(nullable = false)
+    @Column(name = "CREATED_AT", nullable = false)
     private LocalDateTime createdAt;
 
-    @Column(nullable = false)
+    @Column(name = "UPDATED_AT", nullable = false)
     private LocalDateTime updatedAt;
 }
-

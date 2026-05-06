@@ -7,6 +7,5 @@ import java.util.Optional;
 
 public interface LeadDao extends JpaRepository<LeadEntity, Long> {
 
-    Optional<LeadEntity> findTopByPhoneNumberOrderByUpdatedAtDesc(String phoneNumber);
+    Optional<LeadEntity> findBySessionId(Long sessionId);
 }
-

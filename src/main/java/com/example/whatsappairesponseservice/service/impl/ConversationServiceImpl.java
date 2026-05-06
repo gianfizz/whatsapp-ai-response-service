@@ -18,7 +18,7 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     public ConversationSession getOrCreate(String phoneNumber) {
-        return repository.findByPhoneNumber(phoneNumber)
+        return repository.findLatestByPhoneNumber(phoneNumber)
                 .orElseGet(() -> createNewSession(phoneNumber));
     }
 
