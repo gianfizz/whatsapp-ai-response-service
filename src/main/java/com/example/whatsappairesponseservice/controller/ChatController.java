@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 @RequestMapping("/chat")
 public class ChatController {
-
     private final ChatService chatService;
     private final ChatDtoMapper chatDtoMapper;
 
@@ -23,4 +22,5 @@ public class ChatController {
     public ChatResponse test(@Valid @RequestBody ChatRequest request) {
         return chatDtoMapper.toDto(chatService.handleMessage(chatDtoMapper.toModel(request)));
     }
+
 }

@@ -4,7 +4,10 @@ import com.example.whatsappairesponseservice.persistence.dao.ConversationMessage
 import com.example.whatsappairesponseservice.persistence.mapper.ConversationMessageEntityMapper;
 import com.example.whatsappairesponseservice.conversation.model.ConversationMessage;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
 
 @Repository
 @RequiredArgsConstructor
@@ -19,6 +22,13 @@ public class ConversationMessageModelRepository {
 
     public boolean existsByChannelAndExternalMessageId(String channel, String externalMessageId) {
         return dao.existsByChannelAndExternalMessageId(channel, externalMessageId);
+    }
+
+    public List<ConversationMessage> findLatestBySessionId(Long sessionId, int limit) {
+        return dao.findBySessionIdOrderByCreatedAtDesc(sessionId, PageRequest.of(0, Math.max(1, limit)))
+                .stream()
+                .map(mapper::toModel)
+                .toList();
     }
 }
 

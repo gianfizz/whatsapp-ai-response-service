@@ -1,7 +1,6 @@
 package com.example.whatsappairesponseservice.whatsapp;
 
 import com.example.whatsappairesponseservice.config.BeautyBotProperties;
-import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -9,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,8 +41,15 @@ public class WhatsAppWebhookController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.TEXT_PLAIN_VALUE)
-    public ResponseEntity<String> receive(@RequestBody JsonNode payload) {
-        webhookService.processWebhook(payload);
+    public ResponseEntity<String> receive(
+            @RequestHeader(name = "X-Hub-Signature-256", required = false) String signature,
+            @RequestBody String rawPayload
+    ) {
+        if (!webhookService.isValidSignature(rawPayload, signature)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("invalid signature");
+        }
+
+        webhookService.processWebhook(rawPayload);
         return ResponseEntity.ok("EVENT_RECEIVED");
     }
 }

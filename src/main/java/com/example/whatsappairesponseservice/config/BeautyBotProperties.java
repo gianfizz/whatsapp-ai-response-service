@@ -19,6 +19,7 @@ public class BeautyBotProperties {
      */
     private Integer conversationSessionReuseHours;
     private Conversation conversation = new Conversation();
+    private BotCapabilitiesConfig botCapabilities = new BotCapabilitiesConfig();
     private Ai ai = new Ai();
     private Whatsapp whatsapp = new Whatsapp();
 
@@ -41,13 +42,25 @@ public class BeautyBotProperties {
     }
 
     @Data
+    public static class BotCapabilitiesConfig {
+        private boolean canCollectLeadData = true;
+        private boolean canNotifyHuman = true;
+        private boolean canConfirmAppointment = false;
+        private boolean canCheckAvailability = false;
+        private boolean canGiveExactPrices = false;
+        private boolean canProvideMedicalAdvice = false;
+        private boolean canCancelAppointments = false;
+        private boolean canRescheduleAppointments = false;
+    }
+
+    @Data
     public static class Ai {
         /**
-         * Si esta en false, se usa solo el texto base del backend.
-         * Si esta en true, se usa OpenAI para redactar la respuesta final
-         * manteniendo la decision de negocio del backend.
+         * Habilita llamadas a OpenAI. El uso concreto se controla con decision.enabled.
          */
         private boolean enabled = false;
+
+        private Decision decision = new Decision();
 
         /**
          * Base URL compatible con OpenAI Responses API.
@@ -65,9 +78,22 @@ public class BeautyBotProperties {
         private String model = "gpt-5.4-mini";
 
         /**
-         * Timeout para llamadas de redaccion a IA.
+         * Timeout para llamadas a IA.
          */
         private int timeoutSeconds = 12;
+
+        @Data
+        public static class Decision {
+            /**
+             * Si esta en true, OpenAI decide estado, datos y respuesta.
+             */
+            private boolean enabled = false;
+
+            /**
+             * Si falla OpenAI, usa el flujo rule-based local.
+             */
+            private boolean fallbackEnabled = true;
+        }
     }
 
     @Data
@@ -88,6 +114,11 @@ public class BeautyBotProperties {
         private String accessToken;
 
         /**
+         * App Secret de Meta para validar la firma X-Hub-Signature-256 del webhook.
+         */
+        private String appSecret;
+
+        /**
          * Phone Number ID de Meta usado para enviar mensajes.
          */
         private String phoneNumberId;
@@ -99,5 +130,3 @@ public class BeautyBotProperties {
         private String baseUrl = "https://graph.facebook.com/v22.0";
     }
 }
-
-

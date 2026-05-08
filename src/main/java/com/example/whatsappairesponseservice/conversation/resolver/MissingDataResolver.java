@@ -13,11 +13,11 @@ public class MissingDataResolver {
         if (isBlank(session.getTreatmentInterest())) {
             return Optional.of(RequiredField.TREATMENT);
         }
-        if (session.getFirstTime() == null) {
-            return Optional.of(RequiredField.FIRST_TIME);
-        }
         if (isBlank(session.getCustomerName())) {
             return Optional.of(RequiredField.NAME);
+        }
+        if (session.getFirstTime() == null) {
+            return Optional.of(RequiredField.FIRST_TIME);
         }
         if (isBlank(session.getPreferredTime())) {
             return Optional.of(RequiredField.PREFERRED_TIME);

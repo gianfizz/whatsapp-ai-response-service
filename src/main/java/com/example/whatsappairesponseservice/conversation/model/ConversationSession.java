@@ -1,6 +1,7 @@
 package com.example.whatsappairesponseservice.conversation.model;
 
 import com.example.whatsappairesponseservice.conversation.state.ConversationState;
+import com.example.whatsappairesponseservice.conversation.state.ContactPreference;
 import com.example.whatsappairesponseservice.conversation.state.RequiredField;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +19,7 @@ public class ConversationSession {
     private String treatmentInterest;
     private Boolean firstTime;
     private String preferredTime;
+    private ContactPreference contactPreference;
     private RequiredField waitingForField;
     private Boolean requiresHuman;
     private String summaryForHuman;

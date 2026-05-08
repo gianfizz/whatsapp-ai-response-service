@@ -150,9 +150,9 @@ public class BotResponseService {
 
     private BotDecision askPreferredTime(ConversationSession session, MessageAnalysis analysis) {
         String reply = random(List.of(
-                "Gracias" + nameSuffix(session) + ". Que dia u horario te queda comodo para coordinar?",
-                "Buenisimo" + nameSuffix(session) + ". Tenes algun dia u horario de preferencia?",
-                "Dale" + nameSuffix(session) + ". Cuando te quedaria comodo venir o que te contacten?"
+                "Gracias" + nameSuffix(session) + ". Tenes algun dia u horario de preferencia? Si no, puedo dejarlo para que una asesora te contacte.",
+                "Buenisimo" + nameSuffix(session) + ". Hay algun horario que te quede mejor, o preferis que una asesora te escriba para coordinar?",
+                "Dale" + nameSuffix(session) + ". Cuando te quedaria comodo venir? Si no tenes preferencia, te dejo para que una asesora te contacte."
         ));
 
         return collecting(reply, analysis.getIntent());

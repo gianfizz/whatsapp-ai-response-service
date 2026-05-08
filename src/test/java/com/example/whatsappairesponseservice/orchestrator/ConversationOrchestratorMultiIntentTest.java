@@ -91,10 +91,10 @@ class ConversationOrchestratorMultiIntentTest {
         ConversationOrchestrator.OrchestrationResult result = orchestrator.decideWithContext(session, analysis);
         BotDecision decision = result.decision();
 
-        assertThat(result.missingField()).isEqualTo(RequiredField.FIRST_TIME);
-        assertThat(session.getWaitingForField()).isEqualTo(RequiredField.FIRST_TIME);
+        assertThat(result.missingField()).isEqualTo(RequiredField.NAME);
+        assertThat(session.getWaitingForField()).isEqualTo(RequiredField.NAME);
         assertThat(decision.getNextState()).isEqualTo(ConversationState.COLLECTING_DATA);
         assertThat(decision.getReply().toLowerCase()).contains("evaluacion");
-        assertThat(decision.getReply().toLowerCase()).contains("primera vez");
+        assertThat(decision.getReply().toLowerCase()).contains("nombre");
     }
 }

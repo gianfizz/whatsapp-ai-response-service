@@ -56,4 +56,5 @@ public class InboundMessageNormalizer {
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
+
 }

@@ -66,6 +66,14 @@ public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
             "manana", "tarde", "noche", "mediodia", "semana que viene", "hoy", "pasado"
     );
 
+    private static final List<String> CONTACT_ME_TERMS = List.of(
+            "que me contacten", "me contacten", "que me escriban", "me escriban",
+            "me pueden contactar", "me pueden escribir", "espero a que me contacten",
+            "espero que me contacten", "cuando puedan", "cuando quieran", "me da igual",
+            "cualquier horario", "sin preferencia", "no tengo preferencia", "no tengo horario",
+            "que una asesora me contacte", "que una asesora me escriba"
+    );
+
     @Override
     public MessageAnalysis analyze(String message, ConversationSession session) {
         String normalizedMessage = normalize(message);
@@ -96,6 +104,7 @@ public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
 
         if (medicalQuestion) detected.add(Intent.MEDICAL_QUESTION);
         if (wantsHuman) detected.add(Intent.HUMAN_REQUEST);
+        if (containsAny(normalized, ANGRY_TERMS)) detected.add(Intent.COMPLAINT);
         if (containsAny(normalized, RESCHEDULE_TERMS)) detected.add(Intent.RESCHEDULE);
         if (containsAny(normalized, CANCEL_TERMS)) detected.add(Intent.CANCEL);
         if (containsAny(normalized, PRICE_TERMS)) detected.add(Intent.PRICE_QUESTION);
@@ -178,8 +187,13 @@ public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
         if (containsStrongTimeSignal(normalized)) {
             return original.trim();
         }
-        if (waitingForField == RequiredField.PREFERRED_TIME && isLikelyTimeReplyWhileWaiting(normalized)) {
-            return original.trim();
+        if (waitingForField == RequiredField.PREFERRED_TIME) {
+            if (containsAny(normalized, CONTACT_ME_TERMS)) {
+                return "Prefiere que una asesora lo contacte";
+            }
+            if (isLikelyTimeReplyWhileWaiting(normalized)) {
+                return original.trim();
+            }
         }
         return null;
     }

@@ -1,6 +1,7 @@
 package com.example.whatsappairesponseservice.persistence.entity;
 
 import com.example.whatsappairesponseservice.conversation.state.ConversationState;
+import com.example.whatsappairesponseservice.conversation.state.ContactPreference;
 import com.example.whatsappairesponseservice.conversation.state.RequiredField;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -55,6 +56,10 @@ public class ConversationSessionEntity {
 
     @Column(name = "PREFERRED_TIME", length = 120)
     private String preferredTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "CONTACT_PREFERENCE", length = 32)
+    private ContactPreference contactPreference;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "WAITING_FOR_FIELD", length = 32)

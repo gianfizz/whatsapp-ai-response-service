@@ -14,7 +14,7 @@ Objetivo del MVP:
 - Java 21
 - Spring Boot 3.3.5
 - PostgreSQL (deploy) / H2 en memoria (fallback local)
-- Analisis por reglas + redaccion final con IA (opcional)
+- Decision conversacional por IA (opcional) con fallback rule-based
 - Dockerfile multi-stage
 - MapStruct para mapeos entre capas
 
@@ -35,18 +35,19 @@ POST /chat/test
   -> ChatService (MODEL)
   -> ConversationService.getOrCreate(phoneNumber)
   -> saveInbound
-  -> MessageAnalyzer (RuleBasedMessageAnalyzer)
-  -> ConversationOrchestrator
-       -> HandoffPolicy / MissingDataResolver / BotResponseService
+  -> ConversationContextBuilder
+  -> ConversationDecisionRouter
+       -> AI decision (opcional, si beauty-bot.ai.enabled=true y beauty-bot.ai.decision.enabled=true)
+       -> fallback rule-based (si falla AI y beauty-bot.ai.decision.fallback-enabled=true)
+  -> ConversationDecisionValidator (normaliza y corrige invariantes)
   -> ConversationService.applyDecision
-  -> OpenAiReplyService (si beauty-bot.ai.enabled=true y hay api-key)
-       -> usa mensaje + analisis + estado + decision para redactar el reply final
-       -> si falla, usa reply base del backend (fallback)
   -> saveOutbound
   -> LeadService si ya estan los datos minimos
 ```
 
 ## Como correr
+
+Requisito: ejecutar Maven con JDK 21 (`mvn -v` debe mostrar `Java version: 21`).
 
 ```bash
 mvn spring-boot:run
@@ -55,7 +56,7 @@ mvn spring-boot:run
 La app levanta en:
 
 ```text
-http://localhost:8080/beauty-bot
+http://localhost:8080/whatsapp-ai-response-service/v1
 ```
 
 Para forzar PostgreSQL local:
@@ -81,7 +82,7 @@ Esto usa respuestas base del backend y analisis por reglas, sin consumir tokens.
 Request:
 
 ```http
-POST http://localhost:8080/beauty-bot/chat/test
+POST http://localhost:8080/whatsapp-ai-response-service/v1/chat/test
 Content-Type: application/json
 ```
 
@@ -125,34 +126,28 @@ mvn spring-boot:run -Dspring-boot.run.arguments="--beauty-bot.ai.enabled=true"
 
 ## Que hace la IA en este MVP
 
-La IA se usa para redactar la respuesta final al cliente con contexto completo:
-
-- mensaje del usuario,
-- analisis estructurado por reglas,
-- estado actual de la sesion,
-- decision de negocio del backend (handoff, faltantes, ready).
-
-La decision funcional la sigue tomando el backend. La IA solo mejora redaccion y contexto.
+La IA puede decidir el estado conversacional y la respuesta final usando contexto completo.
+Si falla o devuelve algo invalido, el backend aplica validaciones e invariantes y puede caer al flujo rule-based.
 
 ## Endpoints
 
 ### Chat test
 
 ```http
-POST /beauty-bot/chat/test
+POST /whatsapp-ai-response-service/v1/chat/test
 ```
 
 ### Ver leads
 
 ```http
-GET /beauty-bot/leads
+GET /whatsapp-ai-response-service/v1/leads
 ```
 
 ### WhatsApp webhook (Meta Cloud API)
 
 ```http
-GET  /beauty-bot/whatsapp/webhook
-POST /beauty-bot/whatsapp/webhook
+GET  /whatsapp-ai-response-service/v1/whatsapp/webhook
+POST /whatsapp-ai-response-service/v1/whatsapp/webhook
 ```
 
 ## Integracion con WhatsApp Cloud API
@@ -163,6 +158,7 @@ Configurar variables de entorno:
 $env:OPENAI_API_KEY="tu_api_key"
 $env:WHATSAPP_VERIFY_TOKEN="token_verificacion_webhook"
 $env:WHATSAPP_ACCESS_TOKEN="token_de_acceso_meta"
+$env:WHATSAPP_APP_SECRET="app_secret_meta"
 $env:WHATSAPP_PHONE_NUMBER_ID="phone_number_id_meta"
 ```
 
@@ -174,6 +170,7 @@ beauty-bot:
     enabled: true
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}
     access-token: ${WHATSAPP_ACCESS_TOKEN:}
+    app-secret: ${WHATSAPP_APP_SECRET:}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
     base-url: "https://graph.facebook.com/v22.0"
 ```
@@ -181,9 +178,10 @@ beauty-bot:
 Luego:
 
 1. Exponer local con un tunel HTTPS (ej. `ngrok http 8080`).
-2. En Meta Developers, setear callback URL: `https://<tu-url-publica>/beauty-bot/whatsapp/webhook`.
+2. En Meta Developers, setear callback URL: `https://<tu-url-publica>/whatsapp-ai-response-service/v1/whatsapp/webhook`.
 3. Usar el mismo `verify-token` para la verificacion.
 4. Suscribirse al evento `messages` del webhook.
+5. Configurar `WHATSAPP_APP_SECRET` para validar `X-Hub-Signature-256`.
 
 Con eso, los mensajes entrantes de WhatsApp se procesan por `ChatService` y la respuesta se envia por Cloud API.
 
@@ -215,6 +213,7 @@ Opcionales para WhatsApp:
 ```text
 WHATSAPP_VERIFY_TOKEN=...
 WHATSAPP_ACCESS_TOKEN=...
+WHATSAPP_APP_SECRET=...
 WHATSAPP_PHONE_NUMBER_ID=...
 ```
 
@@ -223,14 +222,14 @@ WHATSAPP_PHONE_NUMBER_ID=...
 1. `New Project` -> `Deploy from GitHub Repo`.
 2. Agregar servicio PostgreSQL.
 3. Configurar variables de entorno del servicio web.
-4. Deploy; health check con `GET /beauty-bot/leads`.
+4. Deploy; health check con `GET /whatsapp-ai-response-service/v1/leads`.
 
 ### 5) Render (resumen)
 
 1. `New +` -> `Web Service` desde GitHub (Docker).
 2. Crear PostgreSQL en Render.
 3. Copiar URL JDBC/user/pass a variables del web service.
-4. Deploy; probar `POST /beauty-bot/chat/test`.
+4. Deploy; probar `POST /whatsapp-ai-response-service/v1/chat/test`.
 
 ## Clases principales
 
@@ -238,10 +237,13 @@ WHATSAPP_PHONE_NUMBER_ID=...
 ai/
   MessageAnalyzer.java
   RuleBasedMessageAnalyzer.java
-  openai/
-    OpenAiReplyService.java
-    OpenAiReplyRequestFactory.java
-    OpenAiResponseParser.java
+
+application/decision/
+  ConversationDecisionRouter.java
+  AiConversationDecisionService.java
+  RuleBasedConversationDecisionService.java
+  ConversationDecisionValidator.java
+  ConversationContextBuilder.java
 
 orchestrator/
   ConversationOrchestrator.java
@@ -252,7 +254,7 @@ resolver/
 policy/
   HandoffPolicy.java
 
-response/
+reply/
   BotResponseService.java
 
 service/

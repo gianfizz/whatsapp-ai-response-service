@@ -1,11 +1,16 @@
 package com.example.whatsappairesponseservice.application.usecase;
 
-import com.example.whatsappairesponseservice.application.support.ConversationEngine;
+import com.example.whatsappairesponseservice.application.decision.ConversationContextBuilder;
+import com.example.whatsappairesponseservice.application.decision.ConversationDecisionRouter;
+import com.example.whatsappairesponseservice.application.decision.ConversationDecisionValidator;
+import com.example.whatsappairesponseservice.application.support.ChatMessageValidator;
 import com.example.whatsappairesponseservice.application.support.ConversationMessageHistoryService;
 import com.example.whatsappairesponseservice.application.support.HumanHandoffService;
 import com.example.whatsappairesponseservice.application.support.InboundMessageNormalizer;
-import com.example.whatsappairesponseservice.application.support.ReplyGenerator;
-import com.example.whatsappairesponseservice.application.support.ChatMessageValidator;
+import com.example.whatsappairesponseservice.conversation.decision.ConversationContext;
+import com.example.whatsappairesponseservice.conversation.decision.ConversationDecision;
+import com.example.whatsappairesponseservice.conversation.decision.DecisionSource;
+import com.example.whatsappairesponseservice.conversation.decision.ExtractedConversationData;
 import com.example.whatsappairesponseservice.conversation.model.BotDecision;
 import com.example.whatsappairesponseservice.conversation.model.ChatMessage;
 import com.example.whatsappairesponseservice.conversation.model.ChatResult;
@@ -15,10 +20,11 @@ import com.example.whatsappairesponseservice.conversation.state.ConversationStat
 import com.example.whatsappairesponseservice.lead.service.LeadService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,10 +44,6 @@ class HandleIncomingMessageUseCaseTest {
     @Mock
     private ConversationMessageHistoryService messageHistoryService;
     @Mock
-    private ConversationEngine conversationEngine;
-    @Mock
-    private ReplyGenerator replyGenerator;
-    @Mock
     private LeadService leadService;
     @Mock
     private HumanHandoffService humanHandoffService;
@@ -49,9 +51,26 @@ class HandleIncomingMessageUseCaseTest {
     private InboundMessageNormalizer inboundMessageNormalizer;
     @Mock
     private ChatMessageValidator chatMessageValidator;
+    @Mock
+    private ConversationContextBuilder conversationContextBuilder;
+    @Mock
+    private ConversationDecisionRouter conversationDecisionRouter;
+    @Mock
+    private ConversationDecisionValidator conversationDecisionValidator;
 
-    @InjectMocks
-    private HandleIncomingMessageUseCase useCase;
+    private HandleIncomingMessageUseCase useCase() {
+        return new HandleIncomingMessageUseCase(
+                conversationService,
+                messageHistoryService,
+                leadService,
+                humanHandoffService,
+                inboundMessageNormalizer,
+                chatMessageValidator,
+                conversationContextBuilder,
+                conversationDecisionRouter,
+                conversationDecisionValidator
+        );
+    }
 
     @Test
     void inboundDuplicatedDoesNotLookupSessionAndDoesNotReply() {
@@ -60,12 +79,12 @@ class HandleIncomingMessageUseCaseTest {
         when(inboundMessageNormalizer.normalize(request)).thenReturn(request);
         when(messageHistoryService.isInboundAlreadyProcessed(request)).thenReturn(true);
 
-        ChatResult result = useCase.handleMessage(request);
+        ChatResult result = useCase().handleMessage(request);
 
         verify(chatMessageValidator).validateNormalized(request);
         verify(conversationService, never()).getOrCreate(anyString());
         verify(messageHistoryService, never()).saveInbound(any(), any());
-        verifyNoInteractions(conversationEngine, replyGenerator, leadService, humanHandoffService);
+        verifyNoInteractions(leadService, humanHandoffService, conversationContextBuilder, conversationDecisionRouter);
 
         assertThat(result.getReply()).isNull();
         assertThat(result.getRequiresHuman()).isFalse();
@@ -82,12 +101,12 @@ class HandleIncomingMessageUseCaseTest {
         when(conversationService.getOrCreate(request.getPhoneNumber())).thenReturn(session);
         when(messageHistoryService.saveInbound(session, request)).thenReturn(false);
 
-        ChatResult result = useCase.handleMessage(request);
+        ChatResult result = useCase().handleMessage(request);
 
         verify(chatMessageValidator).validateNormalized(request);
         verify(humanHandoffService, never()).isWaitingForHuman(any());
         verify(messageHistoryService, never()).saveOutbound(any(), anyString());
-        verifyNoInteractions(conversationEngine, replyGenerator, leadService);
+        verifyNoInteractions(leadService, conversationContextBuilder, conversationDecisionRouter);
 
         assertThat(result.getReply()).isNull();
         assertThat(result.getState()).isEqualTo(ConversationState.COLLECTING_DATA);
@@ -95,7 +114,7 @@ class HandleIncomingMessageUseCaseTest {
     }
 
     @Test
-    void readyForHumanDoesNotCallConversationEngine() {
+    void readyForHumanDoesNotCallDecisionRouter() {
         ChatMessage request = inboundMessage("msg-3", "hola, sigo esperando");
         ConversationSession session = session(ConversationState.READY_FOR_HUMAN, true);
 
@@ -105,7 +124,7 @@ class HandleIncomingMessageUseCaseTest {
         when(messageHistoryService.saveInbound(session, request)).thenReturn(true);
         when(humanHandoffService.isWaitingForHuman(session)).thenReturn(true);
 
-        ChatResult result = useCase.handleMessage(request);
+        ChatResult result = useCase().handleMessage(request);
 
         verify(chatMessageValidator).validateNormalized(request);
 
@@ -118,11 +137,11 @@ class HandleIncomingMessageUseCaseTest {
         assertThat(result.getRequiresHuman()).isTrue();
 
         verify(messageHistoryService, never()).saveOutbound(any(), anyString());
-        verifyNoInteractions(conversationEngine, replyGenerator, leadService);
+        verifyNoInteractions(leadService, conversationContextBuilder, conversationDecisionRouter);
     }
 
     @Test
-    void humanHandoffDoesNotCallReplyGenerator() {
+    void humanHandoffDoesNotCallDecisionRouter() {
         ChatMessage request = inboundMessage("msg-4", "sigo esperando");
         ConversationSession session = session(ConversationState.HUMAN_HANDOFF, true);
 
@@ -132,13 +151,12 @@ class HandleIncomingMessageUseCaseTest {
         when(messageHistoryService.saveInbound(session, request)).thenReturn(true);
         when(humanHandoffService.isWaitingForHuman(session)).thenReturn(true);
 
-        ChatResult result = useCase.handleMessage(request);
+        ChatResult result = useCase().handleMessage(request);
 
         verify(chatMessageValidator).validateNormalized(request);
         verify(conversationService).markCustomerMessageNow(session);
         verify(humanHandoffService).notifyAdvisorAboutNewCustomerMessage(session, request.getMessage());
-        verify(conversationEngine, never()).analyzeDecideAndApply(any(), anyString());
-        verify(replyGenerator, never()).generate(any(), any());
+        verify(conversationDecisionRouter, never()).decide(any());
         verify(leadService, never()).createOrUpdateFromSession(any());
         verify(messageHistoryService, never()).saveOutbound(any(), anyString());
 
@@ -151,32 +169,29 @@ class HandleIncomingMessageUseCaseTest {
     void transitionToReadyForHumanCreatesLeadAndNotifiesOnce() {
         ChatMessage request = inboundMessage("msg-5", "quiero reservar un turno");
         ConversationSession session = session(ConversationState.COLLECTING_DATA, false);
-        ConversationEngine.EngineResult engineResult = new ConversationEngine.EngineResult(null, null, null);
-        BotDecision finalDecision = BotDecision.builder()
-                .reply("Te paso con un asesor.")
-                .nextState(ConversationState.READY_FOR_HUMAN)
-                .requiresHuman(true)
-                .shouldCreateLead(true)
-                .build();
+        ConversationContext context = ConversationContext.builder().currentSession(session).currentMessage(request).build();
+        ConversationDecision decision = readyForHumanDecision("Te paso con un asesor.");
+        BotDecision botDecision = decision.toBotDecision();
 
         when(inboundMessageNormalizer.normalize(request)).thenReturn(request);
         when(messageHistoryService.isInboundAlreadyProcessed(request)).thenReturn(false);
         when(conversationService.getOrCreate(request.getPhoneNumber())).thenReturn(session);
         when(messageHistoryService.saveInbound(session, request)).thenReturn(true);
         when(humanHandoffService.isWaitingForHuman(session)).thenReturn(false);
-        when(conversationEngine.analyzeDecideAndApply(session, request.getMessage())).thenReturn(engineResult);
-        when(replyGenerator.generate(session, engineResult)).thenReturn(finalDecision);
+        when(conversationContextBuilder.build(session, request)).thenReturn(context);
+        when(conversationDecisionRouter.decide(context)).thenReturn(decision);
 
-        ChatResult result = useCase.handleMessage(request);
+        ChatResult result = useCase().handleMessage(request);
 
         verify(chatMessageValidator).validateNormalized(request);
-        verify(conversationEngine).analyzeDecideAndApply(session, request.getMessage());
-        verify(replyGenerator).generate(session, engineResult);
+        verify(conversationDecisionRouter).decide(context);
+        verify(conversationDecisionValidator).applyExtractedDataToSession(session, decision);
+        verify(conversationService).applyDecision(session, botDecision);
         verify(humanHandoffService, times(1))
-                .notifyAdvisorIfTransitioned(ConversationState.COLLECTING_DATA, finalDecision, session);
+                .notifyAdvisorIfTransitioned(ConversationState.COLLECTING_DATA, botDecision, session);
         verify(humanHandoffService, never()).notifyAdvisorAboutNewCustomerMessage(any(), anyString());
         verify(leadService).createOrUpdateFromSession(session);
-        verify(messageHistoryService).saveOutbound(session, finalDecision.getReply());
+        verify(messageHistoryService).saveOutbound(session, decision.getReply());
 
         assertThat(result.getReply()).isEqualTo("Te paso con un asesor.");
         assertThat(result.getState()).isEqualTo(ConversationState.READY_FOR_HUMAN);
@@ -194,9 +209,23 @@ class HandleIncomingMessageUseCaseTest {
         when(messageHistoryService.saveInbound(session, request)).thenReturn(true);
         when(humanHandoffService.isWaitingForHuman(session)).thenReturn(true);
 
-        useCase.handleMessage(request);
+        useCase().handleMessage(request);
 
         verify(leadService, never()).createOrUpdateFromSession(any());
+    }
+
+    private ConversationDecision readyForHumanDecision(String reply) {
+        return ConversationDecision.builder()
+                .source(DecisionSource.AI)
+                .intents(List.of())
+                .nextState(ConversationState.READY_FOR_HUMAN)
+                .extractedData(ExtractedConversationData.builder().build())
+                .requiresHuman(true)
+                .shouldCreateLead(true)
+                .shouldNotifyHuman(true)
+                .shouldBotReply(true)
+                .reply(reply)
+                .build();
     }
 
     private ChatMessage inboundMessage(String externalMessageId, String message) {

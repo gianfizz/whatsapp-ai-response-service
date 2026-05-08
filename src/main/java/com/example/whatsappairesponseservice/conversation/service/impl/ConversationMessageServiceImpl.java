@@ -12,6 +12,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 
 @Slf4j
@@ -41,6 +43,13 @@ public class ConversationMessageServiceImpl implements ConversationMessageServic
     @Override
     public void saveOutbound(ConversationSession session, String content) {
         save(session, content, MessageDirection.OUTBOUND, SenderType.BOT, null, null);
+    }
+
+    @Override
+    public List<ConversationMessage> findLatestBySessionId(Long sessionId, int limit) {
+        return repository.findLatestBySessionId(sessionId, limit).stream()
+                .sorted(Comparator.comparing(ConversationMessage::getCreatedAt))
+                .toList();
     }
 
     @Override

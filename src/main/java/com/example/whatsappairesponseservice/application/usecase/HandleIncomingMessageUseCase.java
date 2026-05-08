@@ -1,35 +1,41 @@
 package com.example.whatsappairesponseservice.application.usecase;
 
 import com.example.whatsappairesponseservice.application.ChatService;
+import com.example.whatsappairesponseservice.application.decision.ConversationContextBuilder;
+import com.example.whatsappairesponseservice.application.decision.ConversationDecisionRouter;
+import com.example.whatsappairesponseservice.application.decision.ConversationDecisionValidator;
 import com.example.whatsappairesponseservice.application.support.ChatMessageValidator;
-import com.example.whatsappairesponseservice.application.support.ConversationEngine;
 import com.example.whatsappairesponseservice.application.support.ConversationMessageHistoryService;
 import com.example.whatsappairesponseservice.application.support.HumanHandoffService;
 import com.example.whatsappairesponseservice.application.support.InboundMessageNormalizer;
-import com.example.whatsappairesponseservice.application.support.ReplyGenerator;
+import com.example.whatsappairesponseservice.conversation.decision.ConversationContext;
+import com.example.whatsappairesponseservice.conversation.decision.ConversationDecision;
 import com.example.whatsappairesponseservice.conversation.model.BotDecision;
 import com.example.whatsappairesponseservice.conversation.model.ChatMessage;
 import com.example.whatsappairesponseservice.conversation.model.ChatResult;
 import com.example.whatsappairesponseservice.conversation.model.ConversationSession;
 import com.example.whatsappairesponseservice.conversation.service.ConversationService;
+import com.example.whatsappairesponseservice.conversation.state.ConversationState;
 import com.example.whatsappairesponseservice.lead.service.LeadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class HandleIncomingMessageUseCase implements ChatService {
-
     private final ConversationService conversationService;
     private final ConversationMessageHistoryService messageHistoryService;
-    private final ConversationEngine conversationEngine;
-    private final ReplyGenerator replyGenerator;
     private final LeadService leadService;
     private final HumanHandoffService humanHandoffService;
     private final InboundMessageNormalizer inboundMessageNormalizer;
     private final ChatMessageValidator chatMessageValidator;
+    private final ConversationContextBuilder conversationContextBuilder;
+    private final ConversationDecisionRouter conversationDecisionRouter;
+    private final ConversationDecisionValidator conversationDecisionValidator;
 
     @Override
+    @Transactional
     public ChatResult handleMessage(ChatMessage request) {
         ChatMessage normalizedRequest = inboundMessageNormalizer.normalize(request);
         chatMessageValidator.validateNormalized(normalizedRequest);
@@ -61,26 +67,37 @@ public class HandleIncomingMessageUseCase implements ChatService {
                     .build();
         }
 
-        BotDecision finalDecision = processConversation(normalizedRequest, session);
+        ConversationDecision decision = processConversation(normalizedRequest, session);
 
-        messageHistoryService.saveOutbound(session, finalDecision.getReply());
+        if (Boolean.TRUE.equals(decision.getShouldBotReply()) && hasText(decision.getReply())) {
+            messageHistoryService.saveOutbound(session, decision.getReply());
+        }
 
-        if (Boolean.TRUE.equals(finalDecision.getShouldCreateLead())) {
+        if (Boolean.TRUE.equals(decision.getShouldCreateLead())) {
             leadService.createOrUpdateFromSession(session);
         }
 
         return ChatResult.builder()
-                .reply(finalDecision.getReply())
-                .state(finalDecision.getNextState())
-                .requiresHuman(finalDecision.getRequiresHuman())
+                .reply(Boolean.TRUE.equals(decision.getShouldBotReply()) ? decision.getReply() : null)
+                .state(decision.getNextState())
+                .requiresHuman(decision.getRequiresHuman())
                 .build();
     }
 
-    private BotDecision processConversation(ChatMessage request, ConversationSession session) {
-        var previousState = session.getState();
-        ConversationEngine.EngineResult engineResult = conversationEngine.analyzeDecideAndApply(session, request.getMessage());
-        BotDecision finalDecision = replyGenerator.generate(session, engineResult);
-        humanHandoffService.notifyAdvisorIfTransitioned(previousState, finalDecision, session);
-        return finalDecision;
+    private ConversationDecision processConversation(ChatMessage request, ConversationSession session) {
+        ConversationState previousState = session.getState();
+        ConversationContext context = conversationContextBuilder.build(session, request);
+        ConversationDecision decision = conversationDecisionRouter.decide(context);
+
+        conversationDecisionValidator.applyExtractedDataToSession(session, decision);
+        BotDecision botDecision = decision.toBotDecision();
+        conversationService.applyDecision(session, botDecision);
+        humanHandoffService.notifyAdvisorIfTransitioned(previousState, botDecision, session);
+        return decision;
     }
+
+    private boolean hasText(String value) {
+        return value != null && !value.trim().isEmpty();
+    }
+
 }
