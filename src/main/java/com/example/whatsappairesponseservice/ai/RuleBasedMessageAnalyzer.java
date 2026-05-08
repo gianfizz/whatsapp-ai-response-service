@@ -1,8 +1,9 @@
 package com.example.whatsappairesponseservice.ai;
 
-import com.example.whatsappairesponseservice.enums.Intent;
-import com.example.whatsappairesponseservice.model.ConversationSession;
-import com.example.whatsappairesponseservice.model.MessageAnalysis;
+import com.example.whatsappairesponseservice.conversation.state.Intent;
+import com.example.whatsappairesponseservice.conversation.state.RequiredField;
+import com.example.whatsappairesponseservice.conversation.model.ConversationSession;
+import com.example.whatsappairesponseservice.conversation.model.MessageAnalysis;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
@@ -15,6 +16,16 @@ import java.util.regex.Pattern;
 
 @Component
 public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
+
+    private static final Pattern SELF_IDENTIFICATION_PATTERN = Pattern.compile(
+            "(?i)\\b(?:soy|me llamo|mi nombre es)\\s+([\\p{L} ]{2,60})"
+    );
+    private static final Pattern NAME_TRAILING_CONTEXT_PATTERN = Pattern.compile(
+            "(?i)\\b(?:y|quiero|consulta|turno|precio|costo|valor|horario|ubicacion|direccion|donde|porque|pero|para)\\b"
+    );
+    private static final Pattern STRICT_NAME_PATTERN = Pattern.compile(
+            "^[\\p{L}]{2,40}(?:\\s+[\\p{L}]{2,40}){0,2}$"
+    );
 
     private static final List<String> MEDICAL_TERMS = List.of(
             "me conviene", "que me recomendas", "que me recomiendas", "riesgo", "riesgos",
@@ -48,10 +59,17 @@ public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
 
     private static final List<String> CANCEL_TERMS = List.of("cancelar", "cancelo", "anular");
     private static final List<String> RESCHEDULE_TERMS = List.of("reprogramar", "cambiar turno", "mover turno");
+    private static final List<String> FIRST_TIME_YES_TERMS = List.of("si", "sip", "sisi", "claro", "correcto", "afirmativo");
+    private static final List<String> FIRST_TIME_NO_TERMS = List.of("no", "nop", "negativo");
+    private static final List<String> TIME_CONTEXT_TERMS = List.of(
+            "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo",
+            "manana", "tarde", "noche", "mediodia", "semana que viene", "hoy", "pasado"
+    );
 
     @Override
     public MessageAnalysis analyze(String message, ConversationSession session) {
         String normalizedMessage = normalize(message);
+        RequiredField waitingForField = session.getWaitingForField();
 
         boolean medicalQuestion = containsAny(normalizedMessage, MEDICAL_TERMS);
         boolean wantsHuman = containsAny(normalizedMessage, HUMAN_TERMS);
@@ -63,9 +81,9 @@ public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
                 .intent(primaryIntent)
                 .intents(intents)
                 .treatment(extractTreatment(normalizedMessage))
-                .extractedName(extractName(message, normalizedMessage, session))
-                .firstTime(extractFirstTime(normalizedMessage))
-                .preferredTime(extractPreferredTime(message, normalizedMessage))
+                .extractedName(extractName(message, normalizedMessage, session, waitingForField))
+                .firstTime(extractFirstTime(normalizedMessage, waitingForField))
+                .preferredTime(extractPreferredTime(message, normalizedMessage, waitingForField))
                 .medicalQuestion(medicalQuestion)
                 .wantsHuman(wantsHuman)
                 .angryOrComplaint(angry)
@@ -105,51 +123,129 @@ public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
         return null;
     }
 
-    private String extractName(String original, String normalized, ConversationSession session) {
+    private String extractName(
+            String original,
+            String normalized,
+            ConversationSession session,
+            RequiredField waitingForField
+    ) {
         if (session.getCustomerName() != null) {
             return null;
         }
 
-        Matcher soyMatcher = Pattern.compile("(?i)\\b(?:soy|me llamo|mi nombre es)\\s+([\\p{L} ]{2,40})").matcher(original);
-        if (soyMatcher.find()) {
-            return cleanName(soyMatcher.group(1));
+        String extractedFromSelfIdentification = extractNameFromSelfIdentification(original);
+        if (extractedFromSelfIdentification != null) {
+            if (waitingForField == RequiredField.NAME || isStrictNameCandidate(extractedFromSelfIdentification)) {
+                return extractedFromSelfIdentification;
+            }
         }
 
-        if (session.getTreatmentInterest() != null
-                && session.getFirstTime() != null
-                && session.getCustomerName() == null
-                && !looksLikeTime(normalized)
-                && normalized.split(" ").length <= 4) {
-            return cleanName(original);
+        if (waitingForField == RequiredField.NAME && !containsStrongTimeSignal(normalized)) {
+            String relaxedCandidate = trimTrailingContextFromName(cleanName(original));
+            if (isLikelyNameCandidate(relaxedCandidate)) {
+                return relaxedCandidate;
+            }
         }
 
         return null;
     }
 
-    private Boolean extractFirstTime(String normalized) {
+    private Boolean extractFirstTime(String normalized, RequiredField waitingForField) {
+        if (waitingForField == RequiredField.FIRST_TIME) {
+            if (containsAny(normalized, List.of("primera vez", "nunca fui"))
+                    || containsAnyWholeWord(normalized, FIRST_TIME_YES_TERMS)) {
+                return true;
+            }
+            if (containsAny(normalized, List.of("ya fui", "ya soy paciente", "no es primera vez"))
+                    || containsAnyWholeWord(normalized, FIRST_TIME_NO_TERMS)) {
+                return false;
+            }
+            return null;
+        }
+
         if (containsAny(normalized, List.of("primera vez", "nunca fui"))
-                || containsAnyWholeWord(normalized, List.of("nuevo", "nueva", "si"))) {
+                || containsAnyWholeWord(normalized, List.of("nuevo", "nueva"))) {
             return true;
         }
-        if (containsAny(normalized, List.of("ya fui", "ya soy paciente"))
-                || containsAnyWholeWord(normalized, List.of("paciente", "no"))) {
+        if (containsAny(normalized, List.of("ya fui", "ya soy paciente", "no es primera vez"))
+                || containsAnyWholeWord(normalized, List.of("paciente"))) {
             return false;
         }
         return null;
     }
 
-    private String extractPreferredTime(String original, String normalized) {
-        if (looksLikeTime(normalized)) {
+    private String extractPreferredTime(String original, String normalized, RequiredField waitingForField) {
+        if (containsStrongTimeSignal(normalized)) {
+            return original.trim();
+        }
+        if (waitingForField == RequiredField.PREFERRED_TIME && isLikelyTimeReplyWhileWaiting(normalized)) {
             return original.trim();
         }
         return null;
     }
 
-    private boolean looksLikeTime(String normalized) {
-        return containsAny(normalized, List.of(
-                "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo",
-                "manana", "tarde", "noche", "mediodia", "semana que viene", "hoy", "pasado"
-        )) || Pattern.compile("\\b\\d{1,2}(:\\d{2})?\\b").matcher(normalized).find();
+    private boolean containsStrongTimeSignal(String normalized) {
+        if (containsAny(normalized, TIME_CONTEXT_TERMS)) {
+            return true;
+        }
+        if (Pattern.compile("\\b\\d{1,2}:\\d{2}\\b").matcher(normalized).find()) {
+            return true;
+        }
+        if (Pattern.compile("\\b(?:a las|desde las|tipo|entre las)\\s+\\d{1,2}\\b").matcher(normalized).find()) {
+            return true;
+        }
+        return Pattern.compile("\\b\\d{1,2}\\s*(?:am|pm|hs)\\b").matcher(normalized).find();
+    }
+
+    private boolean isLikelyTimeReplyWhileWaiting(String normalized) {
+        String compact = normalized.trim();
+        if (Pattern.compile("^\\d{1,2}$").matcher(compact).matches()) {
+            return true;
+        }
+        if (Pattern.compile("^\\d{1,2}\\s*(?:hs|am|pm)$").matcher(compact).matches()) {
+            return true;
+        }
+        return containsAny(compact, List.of("manana", "tarde", "noche", "mediodia"));
+    }
+
+    private boolean isLikelyNameCandidate(String value) {
+        String cleaned = cleanName(value);
+        if (cleaned.split(" ").length > 4) {
+            return false;
+        }
+        if (containsAny(normalize(cleaned), APPOINTMENT_TERMS)
+                || containsAny(normalize(cleaned), PRICE_TERMS)
+                || containsAny(normalize(cleaned), LOCATION_TERMS)
+                || containsAny(normalize(cleaned), OPENING_HOURS_TERMS)) {
+            return false;
+        }
+        return Pattern.compile("^[\\p{L} ]{2,40}$").matcher(cleaned).matches();
+    }
+
+    private String extractNameFromSelfIdentification(String original) {
+        Matcher matcher = SELF_IDENTIFICATION_PATTERN.matcher(original);
+        if (!matcher.find()) {
+            return null;
+        }
+
+        String candidate = cleanName(matcher.group(1));
+        candidate = trimTrailingContextFromName(candidate);
+        if (candidate.isBlank()) {
+            return null;
+        }
+        return candidate;
+    }
+
+    private String trimTrailingContextFromName(String candidate) {
+        Matcher matcher = NAME_TRAILING_CONTEXT_PATTERN.matcher(candidate);
+        if (!matcher.find()) {
+            return candidate;
+        }
+        return candidate.substring(0, matcher.start()).trim();
+    }
+
+    private boolean isStrictNameCandidate(String value) {
+        return STRICT_NAME_PATTERN.matcher(value).matches();
     }
 
     private boolean containsAny(String text, List<String> terms) {
@@ -176,4 +272,6 @@ public class RuleBasedMessageAnalyzer implements MessageAnalyzer {
                 .replaceAll("\\s+", " ");
     }
 }
+
+
 

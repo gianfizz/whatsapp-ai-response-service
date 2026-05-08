@@ -1,10 +1,10 @@
 package com.example.whatsappairesponseservice.ai.openai;
 
 import com.example.whatsappairesponseservice.config.BeautyBotProperties;
-import com.example.whatsappairesponseservice.enums.RequiredField;
-import com.example.whatsappairesponseservice.model.BotDecision;
-import com.example.whatsappairesponseservice.model.ConversationSession;
-import com.example.whatsappairesponseservice.model.MessageAnalysis;
+import com.example.whatsappairesponseservice.conversation.state.RequiredField;
+import com.example.whatsappairesponseservice.conversation.model.BotDecision;
+import com.example.whatsappairesponseservice.conversation.model.ConversationSession;
+import com.example.whatsappairesponseservice.conversation.model.MessageAnalysis;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

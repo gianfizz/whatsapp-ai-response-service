@@ -1,8 +1,8 @@
 package com.example.whatsappairesponseservice.controller;
 
-import com.example.whatsappairesponseservice.dto.LeadDto;
-import com.example.whatsappairesponseservice.mapper.LeadDtoMapper;
-import com.example.whatsappairesponseservice.service.LeadService;
+import com.example.whatsappairesponseservice.controller.dto.LeadDto;
+import com.example.whatsappairesponseservice.controller.mapper.LeadDtoMapper;
+import com.example.whatsappairesponseservice.lead.service.LeadService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,3 +23,5 @@ public class LeadController {
         return leadDtoMapper.toDtos(leadService.findAll());
     }
 }
+
+

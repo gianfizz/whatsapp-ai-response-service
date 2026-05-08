@@ -13,8 +13,32 @@ public class BeautyBotProperties {
     private String location;
     private String openingHours;
     private boolean advisorNotificationEnabled;
+    /**
+     * Propiedad legacy.
+     * Si se informa y no hay overrides por estado, se usa para todos los estados reutilizables.
+     */
+    private Integer conversationSessionReuseHours;
+    private Conversation conversation = new Conversation();
     private Ai ai = new Ai();
     private Whatsapp whatsapp = new Whatsapp();
+
+    @Data
+    public static class Conversation {
+        /**
+         * Ventana de reutilizacion para COLLECTING_DATA.
+         */
+        private Integer collectingReuseHours;
+
+        /**
+         * Ventana de reutilizacion para READY_FOR_HUMAN.
+         */
+        private Integer readyForHumanReuseHours;
+
+        /**
+         * Ventana de reutilizacion para HUMAN_HANDOFF.
+         */
+        private Integer humanHandoffReuseHours;
+    }
 
     @Data
     public static class Ai {
@@ -75,3 +99,5 @@ public class BeautyBotProperties {
         private String baseUrl = "https://graph.facebook.com/v22.0";
     }
 }
+
+

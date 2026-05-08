@@ -1,9 +1,11 @@
 package com.example.whatsappairesponseservice.ai;
 
-import com.example.whatsappairesponseservice.model.ConversationSession;
-import com.example.whatsappairesponseservice.model.MessageAnalysis;
+import com.example.whatsappairesponseservice.conversation.model.ConversationSession;
+import com.example.whatsappairesponseservice.conversation.model.MessageAnalysis;
 
 public interface MessageAnalyzer {
 
     MessageAnalysis analyze(String message, ConversationSession session);
 }
+
+

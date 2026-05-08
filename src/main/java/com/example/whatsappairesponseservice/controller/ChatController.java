@@ -1,9 +1,9 @@
 package com.example.whatsappairesponseservice.controller;
 
-import com.example.whatsappairesponseservice.dto.ChatRequest;
-import com.example.whatsappairesponseservice.dto.ChatResponse;
-import com.example.whatsappairesponseservice.mapper.ChatDtoMapper;
-import com.example.whatsappairesponseservice.service.ChatService;
+import com.example.whatsappairesponseservice.controller.dto.ChatRequest;
+import com.example.whatsappairesponseservice.controller.dto.ChatResponse;
+import com.example.whatsappairesponseservice.controller.mapper.ChatDtoMapper;
+import com.example.whatsappairesponseservice.application.ChatService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;

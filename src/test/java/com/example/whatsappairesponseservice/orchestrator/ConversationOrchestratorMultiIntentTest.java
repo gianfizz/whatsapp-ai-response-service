@@ -1,13 +1,16 @@
 package com.example.whatsappairesponseservice.orchestrator;
 
 import com.example.whatsappairesponseservice.config.BeautyBotProperties;
-import com.example.whatsappairesponseservice.enums.Intent;
-import com.example.whatsappairesponseservice.model.BotDecision;
-import com.example.whatsappairesponseservice.model.ConversationSession;
-import com.example.whatsappairesponseservice.model.MessageAnalysis;
-import com.example.whatsappairesponseservice.policy.HandoffPolicy;
-import com.example.whatsappairesponseservice.resolver.MissingDataResolver;
-import com.example.whatsappairesponseservice.response.BotResponseService;
+import com.example.whatsappairesponseservice.conversation.state.Intent;
+import com.example.whatsappairesponseservice.conversation.model.BotDecision;
+import com.example.whatsappairesponseservice.conversation.model.ConversationSession;
+import com.example.whatsappairesponseservice.conversation.model.MessageAnalysis;
+import com.example.whatsappairesponseservice.conversation.orchestration.ConversationOrchestrator;
+import com.example.whatsappairesponseservice.conversation.policy.HandoffPolicy;
+import com.example.whatsappairesponseservice.conversation.resolver.MissingDataResolver;
+import com.example.whatsappairesponseservice.conversation.reply.BotResponseService;
+import com.example.whatsappairesponseservice.conversation.state.ConversationState;
+import com.example.whatsappairesponseservice.conversation.state.RequiredField;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -64,5 +67,34 @@ class ConversationOrchestratorMultiIntentTest {
 
         assertThat(result.missingField()).isNotNull();
         assertThat(decision.getReply()).isNotBlank();
+    }
+
+    @Test
+    void combinesInformationalAndDataCollectionWhenAppointmentIntentIsAlsoPresent() {
+        BeautyBotProperties properties = new BeautyBotProperties();
+        properties.setLocation("Av. Siempre Viva 742");
+
+        ConversationOrchestrator orchestrator = new ConversationOrchestrator(
+                new HandoffPolicy(),
+                new MissingDataResolver(),
+                new BotResponseService(properties)
+        );
+
+        ConversationSession session = ConversationSession.builder().phoneNumber("5491111111111").build();
+        MessageAnalysis analysis = MessageAnalysis.builder()
+                .intent(Intent.PRICE_QUESTION)
+                .intents(List.of(Intent.GREETING, Intent.PRICE_QUESTION, Intent.APPOINTMENT_REQUEST))
+                .treatment("Botox")
+                .rawMessage("hola, cuanto sale botox y quiero turno")
+                .build();
+
+        ConversationOrchestrator.OrchestrationResult result = orchestrator.decideWithContext(session, analysis);
+        BotDecision decision = result.decision();
+
+        assertThat(result.missingField()).isEqualTo(RequiredField.FIRST_TIME);
+        assertThat(session.getWaitingForField()).isEqualTo(RequiredField.FIRST_TIME);
+        assertThat(decision.getNextState()).isEqualTo(ConversationState.COLLECTING_DATA);
+        assertThat(decision.getReply().toLowerCase()).contains("evaluacion");
+        assertThat(decision.getReply().toLowerCase()).contains("primera vez");
     }
 }

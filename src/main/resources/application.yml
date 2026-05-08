@@ -26,6 +26,11 @@ beauty-bot:
   location: "Configurar direccion de la clinica"
   opening-hours: "Lunes a viernes de 9 a 18 hs"
   advisor-notification-enabled: true
+  # Configuracion opcional por estado:
+  # conversation:
+  #   collecting-reuse-hours: 24
+  #   ready-for-human-reuse-hours: 168
+  #   human-handoff-reuse-hours: 168
   whatsapp:
     enabled: false
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}

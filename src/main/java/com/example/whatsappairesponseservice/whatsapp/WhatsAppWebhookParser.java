@@ -37,7 +37,7 @@ public class WhatsAppWebhookParser {
                     String from = text(message, "from");
                     String messageId = text(message, "id");
                     String body = extractMessageBody(message);
-                    if (isBlank(from) || isBlank(body)) {
+                    if (isBlank(from) || isBlank(messageId) || isBlank(body)) {
                         continue;
                     }
                     inboundMessages.add(new WhatsAppInboundMessage(messageId, from.trim(), body.trim()));
@@ -88,3 +88,5 @@ public class WhatsAppWebhookParser {
         return value == null || value.isBlank();
     }
 }
+
+

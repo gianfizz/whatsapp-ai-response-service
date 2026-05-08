@@ -10,3 +10,5 @@ public class BeautyBotApplication {
         SpringApplication.run(BeautyBotApplication.class, args);
     }
 }
+
+

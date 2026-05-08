@@ -1,10 +1,10 @@
 package com.example.whatsappairesponseservice.ai.openai;
 
 import com.example.whatsappairesponseservice.config.BeautyBotProperties;
-import com.example.whatsappairesponseservice.enums.RequiredField;
-import com.example.whatsappairesponseservice.model.BotDecision;
-import com.example.whatsappairesponseservice.model.ConversationSession;
-import com.example.whatsappairesponseservice.model.MessageAnalysis;
+import com.example.whatsappairesponseservice.conversation.state.RequiredField;
+import com.example.whatsappairesponseservice.conversation.model.BotDecision;
+import com.example.whatsappairesponseservice.conversation.model.ConversationSession;
+import com.example.whatsappairesponseservice.conversation.model.MessageAnalysis;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -110,6 +110,7 @@ public class OpenAiReplyRequestFactory {
                         "- tratamiento: %s",
                         "- primera vez: %s",
                         "- preferencia horaria: %s",
+                        "- waitingForField: %s",
                         "- state: %s",
                         "- requiresHuman: %s",
                         "- summaryForHuman: %s",
@@ -141,6 +142,7 @@ public class OpenAiReplyRequestFactory {
                 nullable(session.getTreatmentInterest()),
                 nullable(session.getFirstTime()),
                 nullable(session.getPreferredTime()),
+                nullable(session.getWaitingForField()),
                 nullable(session.getState()),
                 nullable(session.getRequiresHuman()),
                 nullable(session.getSummaryForHuman()),
@@ -156,3 +158,5 @@ public class OpenAiReplyRequestFactory {
         return value == null ? "null" : String.valueOf(value);
     }
 }
+
+
