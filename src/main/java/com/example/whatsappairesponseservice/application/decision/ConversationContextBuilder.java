@@ -110,7 +110,10 @@ public class ConversationContextBuilder {
     private List<String> mandatoryRules() { // TODO revisar esto
         return List.of(
                 "Return only valid JSON. Do not use markdown.",
-                "Use Spanish. Prefer a natural, friendly, concise tone.",
+                "Use Spanish with a serious, professional, human, administrative tone.",
+                "Do not use emojis.",
+                "Do not use exclamation marks.",
+                "Do not use opening inverted question marks.",
                 "Do not invent customer data.",
                 "Extract only data clearly stated by the customer or clearly implied by the conversation.",
                 "Do not overwrite existing session data with null.",

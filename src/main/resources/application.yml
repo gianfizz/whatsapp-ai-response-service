@@ -41,14 +41,14 @@ beauty-bot:
   #   ready-for-human-reuse-hours: 168
   #   human-handoff-reuse-hours: 168
   whatsapp:
-    enabled: false
+    enabled: true
     verify-token: ${WHATSAPP_VERIFY_TOKEN:}
     access-token: ${WHATSAPP_ACCESS_TOKEN:}
     app-secret: ${WHATSAPP_APP_SECRET:}
     phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
-    base-url: "https://graph.facebook.com/v22.0"
+    base-url: "https://graph.facebook.com/v25.0"
   ai:
-    enabled: true
+    enabled: ${BEAUTY_BOT_AI_ENABLED:true}
     base-url: "https://api.openai.com/v1"
     api-key: ${OPENAI_API_KEY:}
     model: "gpt-5.4-mini"

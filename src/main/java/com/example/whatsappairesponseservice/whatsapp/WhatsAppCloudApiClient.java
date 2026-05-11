@@ -17,19 +17,19 @@ public class WhatsAppCloudApiClient {
 
     private final BeautyBotProperties properties;
 
-    public void sendTextMessage(String toPhoneNumber, String body) {
+    public WhatsAppSendResult sendTextMessage(String toPhoneNumber, String body) {
         BeautyBotProperties.Whatsapp whatsapp = properties.getWhatsapp();
         if (!whatsapp.isEnabled()) {
-            return;
+            return WhatsAppSendResult.DISABLED;
         }
 
         if (isBlank(whatsapp.getAccessToken()) || isBlank(whatsapp.getPhoneNumberId())) {
             log.warn("WhatsApp enabled but access-token or phone-number-id is missing. Outbound message skipped.");
-            return;
+            return WhatsAppSendResult.NOT_CONFIGURED;
         }
 
         if (isBlank(toPhoneNumber) || isBlank(body)) {
-            return;
+            return WhatsAppSendResult.INVALID_INPUT;
         }
 
         try {
@@ -45,9 +45,18 @@ public class WhatsAppCloudApiClient {
                     .body(buildTextMessagePayload(toPhoneNumber, body))
                     .retrieve()
                     .toBodilessEntity();
+            return WhatsAppSendResult.SENT;
         } catch (Exception e) {
             log.warn("Failed to send outbound WhatsApp message to {}. Cause: {}", toPhoneNumber, e.getMessage());
+            return WhatsAppSendResult.FAILED;
         }
+    }
+
+    public boolean isConfigured() {
+        BeautyBotProperties.Whatsapp whatsapp = properties.getWhatsapp();
+        return whatsapp.isEnabled()
+                && !isBlank(whatsapp.getAccessToken())
+                && !isBlank(whatsapp.getPhoneNumberId());
     }
 
     private Map<String, Object> buildTextMessagePayload(String toPhoneNumber, String body) {

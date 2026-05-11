@@ -150,6 +150,12 @@ GET  /whatsapp-ai-response-service/v1/whatsapp/webhook
 POST /whatsapp-ai-response-service/v1/whatsapp/webhook
 ```
 
+### WhatsApp test send (saliente manual)
+
+```http
+POST /whatsapp-ai-response-service/v1/whatsapp/test/send
+```
+
 ## Integracion con WhatsApp Cloud API
 
 Configurar variables de entorno:
@@ -184,6 +190,20 @@ Luego:
 5. Configurar `WHATSAPP_APP_SECRET` para validar `X-Hub-Signature-256`.
 
 Con eso, los mensajes entrantes de WhatsApp se procesan por `ChatService` y la respuesta se envia por Cloud API.
+
+Para validar credenciales de salida antes del webhook, podes enviar un mensaje manual:
+
+```http
+POST http://localhost:8080/whatsapp-ai-response-service/v1/whatsapp/test/send
+Content-Type: application/json
+```
+
+```json
+{
+  "toPhoneNumber": "54911XXXXXXXX",
+  "message": "Prueba de integracion WhatsApp desde el backend"
+}
+```
 
 ## Primer Deploy (Railway o Render)
 

@@ -71,6 +71,9 @@ public class ConversationDecisionValidator {
         if (Boolean.TRUE.equals(decision.getShouldBotReply()) && !notBlank(decision.getReply())) {
             decision.setReply(fallbackReply(decision, context));
         }
+        if (Boolean.TRUE.equals(decision.getShouldBotReply()) && notBlank(decision.getReply())) {
+            decision.setReply(normalizeReplyStyle(decision.getReply()));
+        }
         if (decision.getMissingFields() == null) {
             decision.setMissingFields(new ArrayList<>());
         }
@@ -158,26 +161,26 @@ public class ConversationDecisionValidator {
 
     private String fallbackReply(ConversationDecision decision, ConversationContext context) {
         if (decision.getNextState() == ConversationState.HUMAN_HANDOFF) {
-            return "Te derivo con una asesora para ayudarte mejor con esto.";
+            return "Derivo tu consulta con una asesora para continuar con la atencion.";
         }
         if (decision.getNextState() == ConversationState.READY_FOR_HUMAN) {
-            return "Perfecto, dejo registrada tu consulta para que una asesora te contacte.";
+            return "Perfecto. La consulta queda registrada y una asesora te contactara.";
         }
         return fallbackQuestionFor(decision.getNextWaitingForField(), context.getCurrentSession());
     }
 
     private String fallbackQuestionFor(RequiredField field, ConversationSession session) {
         if (field == RequiredField.NAME) {
-            return "Perfecto. ¿Me pasás tu nombre para dejarlo registrado?";
+            return "Perfecto. Por favor, indica tu nombre para dejarlo registrado.";
         }
         if (field == RequiredField.FIRST_TIME) {
-            return "Genial. ¿Sería tu primera vez con nosotros?";
+            return "Por favor, confirma si es tu primera vez en la clinica?";
         }
         if (field == RequiredField.PREFERRED_TIME) {
-            return "Gracias%s. ¿Tenés algún día u horario de preferencia? Si no, puedo dejarlo para que una asesora te contacte."
+            return "Gracias%s. Indica un dia u horario de preferencia. Si lo deseas, una asesora puede contactarte para coordinar."
                     .formatted(nameSuffix(session));
         }
-        return "Hola, ¿qué tratamiento te interesa consultar?";
+        return "Hola. Indica que tratamiento te interesa consultar.";
     }
 
     private String buildSummary(ConversationSession session, ConversationDecision decision) {
@@ -233,5 +236,30 @@ public class ConversationDecisionValidator {
             return extra;
         }
         return current + " " + extra;
+    }
+
+    private String normalizeReplyStyle(String reply) {
+        String normalized = reply
+                .replace("\u00BF", "")
+                .replace("\u00A1", "")
+                .replace("!", "");
+        normalized = removeEmojiLikeCharacters(normalized);
+        return normalized.replaceAll("\\s{2,}", " ").trim();
+    }
+
+    private String removeEmojiLikeCharacters(String value) {
+        StringBuilder cleaned = new StringBuilder();
+        value.codePoints()
+                .filter(codePoint -> !isEmojiLike(codePoint))
+                .forEach(cleaned::appendCodePoint);
+        return cleaned.toString();
+    }
+
+    private boolean isEmojiLike(int codePoint) {
+        return (codePoint >= 0x1F300 && codePoint <= 0x1FAFF)
+                || (codePoint >= 0x2600 && codePoint <= 0x27BF)
+                || (codePoint >= 0x1F1E6 && codePoint <= 0x1F1FF)
+                || codePoint == 0x200D
+                || codePoint == 0xFE0F;
     }
 }

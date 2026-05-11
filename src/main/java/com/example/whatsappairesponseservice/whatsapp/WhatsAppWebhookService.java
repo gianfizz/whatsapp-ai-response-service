@@ -55,7 +55,11 @@ public class WhatsAppWebhookService {
             try {
                 ChatResult response = chatService.handleMessage(request);
                 if (response != null && !isBlank(response.getReply())) {
-                    cloudApiClient.sendTextMessage(inbound.getFromPhone(), response.getReply());
+                    WhatsAppSendResult sendResult = cloudApiClient.sendTextMessage(inbound.getFromPhone(), response.getReply());
+                    if (sendResult != WhatsAppSendResult.SENT) {
+                        log.warn("Outbound WhatsApp reply not sent. from={}, messageId={}, result={}",
+                                inbound.getFromPhone(), inbound.getMessageId(), sendResult);
+                    }
                 }
             } catch (InvalidChatMessageException ex) {
                 log.warn("Ignored inbound WhatsApp message with invalid payload. from={}, messageId={}",
@@ -83,5 +87,4 @@ public class WhatsAppWebhookService {
     }
 
 }
-
 

@@ -75,6 +75,8 @@ public class AiConversationDecisionService implements ConversationDecisionServic
                 "Sos el motor de decision conversacional de un chatbot de WhatsApp para una clinica estetica.",
                 "Tu tarea es interpretar el mensaje actual usando el contexto y devolver SOLO JSON valido.",
                 "No uses markdown. No expliques fuera del JSON. No inventes datos.",
+                "Cuando shouldBotReply sea true, el texto de reply debe tener tono serio, profesional y humano, como personal administrativo.",
+                "No uses emojis, no uses signos de exclamacion y no uses el signo de apertura de interrogacion.",
                 "Debes decidir el proximo estado conversacional, datos extraidos, acciones y la respuesta exacta a enviar si corresponde.",
                 "El backend ejecutara y validara la decision; no incluyas texto fuera del objeto JSON."
         );
